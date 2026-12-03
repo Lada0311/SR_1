@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+
+public static class VariableLengthQuantity
+{
+    public static uint[] Encode(uint[] numbers)
+    {
+        var result = new List<uint>();
+        
+        foreach (uint number in numbers)
+        {
+            var chunks = new List<uint>();
+            uint value = number;
+            
+            do
+            {
+                chunks.Add(value & 0x7F);
+                value >>= 7;
+            } while (value > 0);
+            
+            chunks.Reverse();
+            
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                uint b = chunks[i];
+                if (i < chunks.Count - 1)
+                    b |= 0x80;
+                result.Add(b);
+            }
+        }
+        
+        return result.ToArray();
+    }
+    
+    public static uint[] Decode(uint[] bytes)
+    {
+        var result = new List<uint>();
+        uint value = 0;
+        bool inSequence = false;
+        
+        foreach (uint b in bytes)
+        {
+            if (b > 0xFF)
+                throw new ArgumentException("Byte out of range");
+            
+            value = (value << 7) | (b & 0x7F);
+            inSequence = true;
+            
+            if ((b & 0x80) == 0)
+            {
+                result.Add(value);
+                value = 0;
+                inSequence = false;
+            }
+        }
+        
+        if (inSequence)
+            throw new InvalidOperationException("Incomplete sequence");
+        
+        return result.ToArray();
+    }
+}

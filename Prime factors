@@ -1,0 +1,28 @@
+using System;
+using System.Collections.Generic;
+
+public static class PrimeFactors
+{
+    public static long[] Factors(long number)
+    {
+        if (number < 1)
+            throw new ArgumentException("Number must be a natural number");
+        
+        var factors = new List<long>();
+        long n = number;
+        
+        for (long divisor = 2; divisor * divisor <= n; divisor++)
+        {
+            while (n % divisor == 0)
+            {
+                factors.Add(divisor);
+                n /= divisor;
+            }
+        }
+        
+        if (n > 1)
+            factors.Add(n);
+        
+        return factors.ToArray();
+    }
+}

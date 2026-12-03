@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public static class Forth
+{
+    private static readonly Dictionary<string, string[]> UserWords = 
+        new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+    public static string Evaluate(string[] instructions)
+    {
+        UserWords.Clear();
+        
+        var tokens = Tokenize(instructions);
+        var stack = new Stack<int>();
+        
+        int i = 0;
+        while (i < tokens.Count)
+        {
+            string token = tokens[i].ToUpperInvariant();
+            
+            if (token == ":")
+            {
+                if (i + 1 >= tokens.Count)
+                    throw new InvalidOperationException("Incomplete definition");
+                
+                string name = tokens[i + 1].ToUpperInvariant();
+                if (IsNumber(name))
+                    throw new InvalidOperationException("Cannot redefine a number");
+                
+                i += 2;
+                var body = new List<string>();
+                
+                while (i < tokens.Count && tokens[i] != ";")
+                {
+                    body.Add(tokens[i].ToUpperInvariant());
+                    i++;
+                }
+                
+                if (i >= tokens.Count)
+                    throw new InvalidOperationException("Missing ;");
+                
+                UserWords[name] = ResolveBody(body);
+                i++;
+            }
+            else if (token == ";")
+            {
+                throw new InvalidOperationException("Unexpected ;");
+            }
+            else
+            {
+                ExecuteToken(token, stack);
+                i++;
+            }
+        }
+        
+        return string.Join(" ", stack.Reverse());
+    }
+    
+    private static List<string> Tokenize(string[] instructions)
+    {
+        var tokens = new List<string>();
+        foreach (var instruction in instructions)
+        {
+            foreach (var token in instruction.Split(
+                new[] { ' ', '\t', '\n', '\r' }, 
+                StringSplitOptions.RemoveEmptyEntries))
+            {
+                tokens.Add(token);
+            }
+        }
+        return tokens;
+    }
+    
+    private static string[] ResolveBody(List<string> body)
+    {
+        var result = new List<string>();
+        foreach (var token in body)
+        {
+            if (UserWords.TryGetValue(token, out var expansion))
+                result.AddRange(expansion);
+            else
+                result.Add(token);
+        }
+        return result.ToArray();
+    }
+    
+    private static bool IsNumber(string token)
+    {
+        if (string.IsNullOrEmpty(token))
+            return false;
+        
+        int start = token[0] == '-' ? 1 : 0;
+        if (start >= token.Length)
+            return false;
+        
+        for (int i = start; i < token.Length; i++)
+            if (token[i] < '0' || token[i] > '9')
+                return false;
+        
+        return true;
+    }
+    
+    private static void ExecuteToken(string token, Stack<int> stack)
+    {
+        if (IsNumber(token))
+        {
+            stack.Push(int.Parse(token));
+            return;
+        }
+        
+        if (UserWords.TryGetValue(token, out var body))
+        {
+            foreach (var t in body)
+                ExecuteToken(t, stack);
+            return;
+        }
+        
+        switch (token)
+        {
+            case "+":
+                Require(stack, 2);
+                stack.Push(stack.Pop() + stack.Pop());
+                break;
+            case "-":
+                Require(stack, 2);
+                int b = stack.Pop();
+                int a = stack.Pop();
+                stack.Push(a - b);
+                break;
+            case "*":
+                Require(stack, 2);
+                stack.Push(stack.Pop() * stack.Pop());
+                break;
+            case "/":
+                Require(stack, 2);
+                int divisor = stack.Pop();
+                int dividend = stack.Pop();
+                if (divisor == 0)
+                    throw new DivideByZeroException();
+                stack.Push(dividend / divisor);
+                break;
+            case "DUP":
+                Require(stack, 1);
+                stack.Push(stack.Peek());
+                break;
+            case "DROP":
+                Require(stack, 1);
+                stack.Pop();
+                break;
+            case "SWAP":
+                Require(stack, 2);
+                int s1 = stack.Pop();
+                int s2 = stack.Pop();
+                stack.Push(s1);
+                stack.Push(s2);
+                break;
+            case "OVER":
+                Require(stack, 2);
+                int o1 = stack.Pop();
+                int o2 = stack.Peek();
+                stack.Push(o1);
+                stack.Push(o2);
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown word: {token}");
+        }
+    }
+    
+    private static void Require(Stack<int> stack, int count)
+    {
+        if (stack.Count < count)
+            throw new InvalidOperationException("Stack underflow");
+    }
+}

@@ -1,0 +1,55 @@
+using System;
+using System.Collections.Generic;
+
+public static class FlowerField
+{
+    private static readonly (int dr, int dc)[] Directions = 
+    {
+        (-1, -1), (-1, 0), (-1, 1),
+        ( 0, -1),          ( 0, 1),
+        ( 1, -1), ( 1, 0), ( 1, 1)
+    };
+
+    public static string[] Annotate(string[] input)
+    {
+        if (input == null || input.Length == 0)
+            return Array.Empty<string>();
+        
+        int rows = input.Length;
+        int cols = input[0].Length;
+        var result = new string[rows];
+        
+        for (int r = 0; r < rows; r++)
+        {
+            var row = new char[cols];
+            
+            for (int c = 0; c < cols; c++)
+            {
+                if (input[r][c] == '*')
+                {
+                    row[c] = '*';
+                    continue;
+                }
+                
+                int count = 0;
+                foreach (var (dr, dc) in Directions)
+                {
+                    int nr = r + dr;
+                    int nc = c + dc;
+                    
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols 
+                        && input[nr][nc] == '*')
+                    {
+                        count++;
+                    }
+                }
+                
+                row[c] = count == 0 ? ' ' : (char)('0' + count);
+            }
+            
+            result[r] = new string(row);
+        }
+        
+        return result;
+    }
+}
